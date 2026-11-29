@@ -1,9 +1,9 @@
-# AIM dealer prototype
+﻿# AIM dealer prototype
 
 An interactive code prototype of the AIM dealer accessory tool, built from the Figma file *Portfolio-DS* (section "AIM dealer side prototype for claude"). It's made to sit inside a case study on a portfolio site.
 
 - **No framework, no build step.** Plain HTML, CSS and JavaScript (about 190 KB for everything the page loads, 75 KB of it photos; GitHub Pages compresses the code further when it serves it).
-- **Renders at 1440×1024 and scales to fit** whatever box you put it in, so it always looks like the Figma frames.
+- **Renders at 1440Ã—1024 and scales to fit** whatever box you put it in, so it always looks like the Figma frames.
 - **The browser's back button is left alone.** Moving between screens doesn't add history entries to your portfolio page.
 
 ## Run it locally
@@ -19,7 +19,7 @@ Then open http://localhost:5173. Any static server works; you just can't open `i
 ```html
 <div style="position:relative;width:100%;aspect-ratio:1440/1024;border-radius:12px;overflow:hidden;border:1px solid #dbdbdb">
   <iframe
-    src="https://YOUR-USERNAME.github.io/aim-prototype/#dashboard"
+    src="https://dayoubworks-cloud.github.io/aim-prototype/#dashboard"
     title="AIM dealer prototype"
     loading="lazy"
     style="position:absolute;inset:0;width:100%;height:100%;border:0">
