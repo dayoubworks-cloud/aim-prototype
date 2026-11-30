@@ -312,6 +312,25 @@ textarea.input { height: auto; min-height: 96px; padding: 10px 12px; resize: ver
 .line-item .qty { width: 44px; height: 32px; text-align: center; border: 1px solid var(--border-input); border-radius: 4px; font-size: 14px; }
 .line-item .money { width: 92px; height: 32px; border: 1px solid var(--border-input); border-radius: 4px; padding: 0 8px; font-size: 14px; color: var(--content-secondary); }
 .add-row { margin: 12px 0; display: flex; align-items: center; gap: 8px; width: 356px; height: 32px; padding: 0 12px; border: 1px solid var(--border-input); border-radius: 8px; color: var(--content-secondary); background: #fff; }
+/* Type-ahead product search */
+.ta { position: relative; width: 356px; margin: 12px 0; }
+.ta .add-row { margin: 0; width: 100%; cursor: text; }
+.ta .add-row:focus-within { border-color: #000; color: #000; }
+.add-row input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font-size: 14px; color: var(--content-primary); }
+.add-row input::placeholder { color: var(--content-secondary); }
+.ta-list {
+  position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 5; max-height: 340px; overflow: auto;
+  background: #fff; border: 1px solid var(--border-alpha); border-radius: var(--radius-card); padding: 4px 0;
+  box-shadow: 0 0 1px rgba(14, 19, 25, 0.48), 0 4px 12px rgba(14, 19, 25, 0.12);
+}
+.ta-head { padding: 8px 12px 4px; font-size: 12px; color: var(--content-tertiary); }
+.ta-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 12px; text-align: left; }
+.ta-item:hover, .ta-item.active { background: var(--bg-secondary); }
+.ta-item img, .ta-item .ph { width: 44px; height: 30px; border-radius: 4px; object-fit: cover; flex-shrink: 0; background: var(--bg-tertiary); }
+.ta-item .n { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ta-item b { font-weight: 600; }
+.ta-item .enter { margin-left: auto; font-size: 11px; color: var(--content-tertiary); white-space: nowrap; }
+.ta-empty { padding: 8px 12px 12px; color: var(--content-tertiary); font-size: 13px; }
 /* Notes + History (Figma Order Quickview: 65394:37377 / 65394:37634) */
 .rail-list { padding: 20px 20px 24px; display: flex; flex-direction: column; gap: 16px; }
 .list-head { display: flex; align-items: center; justify-content: space-between; }

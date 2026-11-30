@@ -20,7 +20,12 @@ const state = {
   coupons: { q: '', status: 'All' },
   railTab: 'Details', panelTab: 'Details', modalTab: null,
   orderStatus: 'Pending', addendumStatus: 'Processed', addendumTemplate: 'Standard',
-  lines: { order: [0, 1], addendum: [0] },
+  // Line items on the order / addendum detail pages (name, part number, image)
+  lines: {
+    order: [0, 1].map(() => ({ name: 'Rear Hatch Cargo Lamps', sku: 'PT944-48260-C0', img: 'assets/img/roof-rack.jpg', qty: 111 })),
+    addendum: [{ name: 'Rear Hatch Cargo Lamps', sku: 'PT944-48260-C0', img: 'assets/img/roof-rack.jpg', qty: 1 }],
+  },
+  addRowOpen: false, // addendum page reveals the search box from the Add menu
   notes: [
     { id: 1, who: 'Manny Demarcuez', when: '4:22PM, 04/24/2026', isNew: true, text: 'Customer wants the cargo lamps and floor liners installed before the weekend. Please confirm a Friday service slot.',
       sent: ['george.l@wilsontoyota.com', 'parts@wilsontoyota.com', 'service@wilsontoyota.com', 'sam.d@wilsontoyota.com', 'vernedrea.w@wilsontoyota.com'] },
@@ -66,6 +71,7 @@ function go(route, id = null, { push = true } = {}) {
   if (push && (state.route !== route || state.id !== id)) state.stack.push([state.route, state.id]);
   state.route = route; state.id = id;
   state.panelTab = 'Details';
+  state.addRowOpen = false;
   const g = ROUTES[route]?.group;
   if (g) state.navOpen.add(g);
   history.replaceState(null, '', '#' + route + (id ? '/' + id : ''));
@@ -673,11 +679,13 @@ function recordDetail(kind) {
     <div class="left"><div class="order-card">
       <div class="top"><span class="h16">${lines.length} Product${lines.length === 1 ? '' : 's'}</span><button class="btn btn-dark" data-a="addMenu">Add ${ic('add')}</button></div>
       <div class="trow thead" ${COLS}><span>Complete${isOrder ? '' : 'd'}</span><span>Product</span><span>QTY</span><span>DEL TYPE</span><span>Prod. Type</span><span>Total</span><span>Coupon</span><span>COMM</span><span></span></div>
-      ${isOrder ? `<button class="add-row" data-a="addLine">${ic('add')} Add standard product</button>` : ''}
-      <div class="tbody">${lines.map((n, i) => `<div class="trow line-item" ${COLS} style="min-height:64px">
-        <span style="display:flex;align-items:center;gap:8px"><span class="check" data-a="check">${ic('check')}</span><img class="thumb" src="assets/img/roof-rack.jpg" alt="" style="width:54px;height:38px;background:#fff;border:1px solid var(--border-primary)"></span>
-        <span class="stack"><span class="bold" style="font-size:13px;white-space:nowrap">Rear Hatch Cargo Lamps</span><span class="s b12 muted" style="font-size:11px">PT944-48260-C0</span></span>
-        <span><input class="qty" value="${isOrder ? 111 : 1}" aria-label="Quantity"></span><span>Installed</span><span>Owed</span>
+      ${isOrder || state.addRowOpen ? typeahead() : ''}
+      <div class="tbody">${lines.map((l, i) => `<div class="trow line-item" ${COLS} style="min-height:64px">
+        <span style="display:flex;align-items:center;gap:8px"><span class="check" data-a="check">${ic('check')}</span>${l.img
+          ? `<img class="thumb" src="${l.img}" alt="" style="width:54px;height:38px;background:#fff;border:1px solid var(--border-primary)">`
+          : '<span class="thumb ph" style="width:54px;height:38px" aria-hidden="true"></span>'}</span>
+        <span class="stack" style="min-width:0"><span class="bold" style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(l.name)}</span><span class="s b12 muted" style="font-size:11px">${esc(l.sku)}</span></span>
+        <span><input class="qty" value="${l.qty}" aria-label="Quantity"></span><span>Installed</span><span>Owed</span>
         <span><input class="money" value="${isOrder ? '$11,127.00' : '$12,327.00'}" aria-label="Total"></span>
         <span><input class="money" value="${isOrder ? '$11,127.00' : ''}" aria-label="Coupon"></span>
         <span>$100</span><button class="icon-btn sm" data-a="delLine" data-v="${i}" aria-label="Remove">${ic('delete')}</button></div>`).join('') || '<div class="empty-row">No products yet. Use Add to attach one.</div>'}</div>
@@ -899,8 +907,10 @@ const A = {
     openPopover(el, menu(kind === 'order' ? D.orderStatuses : D.addendumStatuses, state[key]), (v) => { state[key] = v; el.textContent = v; toast(`Status changed to ${v}`); });
   },
   panelTab: (el) => { state.panelTab = el.dataset.v; render(); },
-  addMenu: (el) => openPopover(el, menu(['Add Standard Product', 'Add Product not in catalogue', 'Add We Owe']), () => A.addLine(), { alignRight: true }),
-  addLine: () => { const k = state.route; state.lines[k].push(state.lines[k].length); render(); toast('Product added'); },
+  addMenu: (el) => openPopover(el, menu(['Add Standard Product', 'Add Product not in catalogue', 'Add We Owe']), (v) => {
+    if (v === 'Add Standard Product') { state.addRowOpen = true; render(); $('#taInput').focus(); taUpdate(); } else notInPrototype(v);
+  }, { alignRight: true }),
+  taPick: (el) => taAdd(el.dataset.v),
   delLine: (el) => { state.lines[state.route].splice(+el.dataset.v, 1); render(); },
   addNote: () => {
     const inp = stage.querySelector('#noteInput'); const v = inp?.value.trim();
@@ -990,7 +1000,72 @@ stage.addEventListener('change', (e) => {
     toast(`Showing ${e.target.value}`);
   }
 });
+/* ---------- Type-ahead "Add standard product" search ---------- */
+const ta = { results: [], active: -1 };
+function typeahead() {
+  return `<div class="ta">
+    <label class="add-row">${ic('add')}<input id="taInput" placeholder="Add standard product" autocomplete="off"
+      role="combobox" aria-expanded="false" aria-controls="taList" aria-autocomplete="list"></label>
+    <div class="ta-list" id="taList" role="listbox" hidden></div></div>`;
+}
+function hilite(text, q) {
+  const i = q ? text.toLowerCase().indexOf(q.toLowerCase()) : -1;
+  if (i < 0) return esc(text);
+  return esc(text.slice(0, i)) + `<b>${esc(text.slice(i, i + q.length))}</b>` + esc(text.slice(i + q.length));
+}
+function taUpdate() {
+  const input = $('#taInput'), list = $('#taList');
+  if (!input || !list) return;
+  const q = input.value.trim(), ql = q.toLowerCase();
+  ta.results = q
+    ? D.products.filter((p) => p.type !== 'Package' && (p.name.toLowerCase().includes(ql) || p.sku.toLowerCase().includes(ql))).slice(0, 6)
+    : D.products.filter((p) => p.type === 'Standard').slice(0, 5);
+  ta.active = q && ta.results.length ? 0 : -1;
+  list.innerHTML = `<div class="ta-head">${q ? `${ta.results.length || 'No'} matching part${ta.results.length === 1 ? '' : 's'}` : 'Popular parts'}</div>` +
+    (ta.results.length ? ta.results.map((p, i) => `<button class="ta-item${i === ta.active ? ' active' : ''}" role="option" id="ta-${i}" aria-selected="${i === ta.active}" data-a="taPick" data-v="${p.id}">
+        ${p.img ? `<img src="${p.img}" alt="">` : '<span class="ph"></span>'}
+        <span class="stack" style="min-width:0"><span class="n">${hilite(p.name, q)}</span><span class="b12 muted">${hilite(p.sku, q)}</span></span>
+        <span class="enter">${i === ta.active ? 'Enter ↵' : ''}</span></button>`).join('')
+      : `<div class="ta-empty">Try a part name like “liner” or a number like “PT944”.</div>`);
+  list.hidden = false;
+  input.setAttribute('aria-expanded', 'true');
+  input.setAttribute('aria-activedescendant', ta.active >= 0 ? 'ta-' + ta.active : '');
+}
+function taMove(d) {
+  if (!ta.results.length) return;
+  ta.active = (ta.active + d + ta.results.length) % ta.results.length;
+  $('#taList').querySelectorAll('.ta-item').forEach((b, i) => {
+    b.classList.toggle('active', i === ta.active); b.setAttribute('aria-selected', i === ta.active);
+    b.querySelector('.enter').textContent = i === ta.active ? 'Enter ↵' : '';
+    if (i === ta.active) b.scrollIntoView({ block: 'nearest' });
+  });
+  $('#taInput').setAttribute('aria-activedescendant', 'ta-' + ta.active);
+}
+function taClose() { const l = $('#taList'); if (l) l.hidden = true; $('#taInput')?.setAttribute('aria-expanded', 'false'); }
+function taAdd(id) {
+  const p = product(id), k = state.route;
+  state.lines[k].push({ name: p.name, sku: p.sku, img: p.img, qty: 1 });
+  render();
+  $('#taInput')?.focus(); // ready for the next part
+  toast(`${p.name} added`);
+}
+stage.addEventListener('focusin', (e) => { if (e.target.id === 'taInput') taUpdate(); });
+stage.addEventListener('focusout', (e) => { if (e.target.id === 'taInput') setTimeout(() => { if (document.activeElement?.id !== 'taInput') taClose(); }, 150); });
+stage.addEventListener('mousedown', (e) => { if (e.target.closest('.ta-item')) e.preventDefault(); }); // keep focus in the box
+stage.addEventListener('keydown', (e) => {
+  if (e.target.id !== 'taInput') return;
+  if (e.key === 'ArrowDown') { e.preventDefault(); if ($('#taList').hidden) taUpdate(); else taMove(1); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); taMove(-1); }
+  else if (e.key === 'Escape') { e.stopPropagation(); taClose(); }
+  else if (e.key === 'Enter') {
+    e.preventDefault();
+    const pick = ta.results[ta.active >= 0 ? ta.active : 0];
+    if (pick && e.target.value.trim()) taAdd(pick.id);
+    else if (e.target.value.trim()) toast('No matching parts');
+  }
+});
 stage.addEventListener('input', (e) => {
+  if (e.target.id === 'taInput') return taUpdate();
   const k = e.target.dataset.search;
   if (!k) return;
   state[k].q = e.target.value;
