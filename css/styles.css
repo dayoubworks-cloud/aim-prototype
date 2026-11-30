@@ -166,9 +166,19 @@ img { display: block; }
 .tbody .trow.clickable:hover { background: rgba(255,255,255,.75); }
 .tbody .trow.selected { background: #fff; }
 .cell-name { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.cell-name .t { font-weight: 600; }
+.cell-name .t { font-weight: 600; white-space: nowrap; }
 .cell-name .s { font-size: 12px; color: var(--content-tertiary); }
+.thead > span { white-space: nowrap; }
+/* Single-line labels: line-height 1 keeps the text box tight so flex centering is optical centering */
+.chip, .thead > span { line-height: 1; padding-top: 1px; } /* 1px offsets Figtree's taller ascender */
+/* Sticky list layout: toolbar + header stay put, only rows scroll */
+.content.list { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
+.content.list > .toolbar { flex-shrink: 0; }
+.content.list > .table { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.content.list .thead { flex-shrink: 0; overflow: hidden; scrollbar-gutter: stable; }
+.content.list .tbody { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding-bottom: 24px; }
 .thumb { width: 56px; height: 38px; border-radius: 4px; object-fit: cover; background: #111; flex-shrink: 0; }
+.thumb.ph { background: var(--bg-tertiary); }
 .thumb.empty { background: none; display: grid; place-items: center; }
 .empty-row { padding: 40px; text-align: center; color: var(--content-tertiary); }
 .row-actions { display: flex; gap: 4px; justify-content: flex-end; }
@@ -197,7 +207,7 @@ img { display: block; }
   height: 40px; width: 100%; border: 1px solid var(--border-input); border-radius: var(--radius-card);
   background: var(--bg-primary); padding: 0 12px; font-size: 16px; outline: none;
 }
-.input:focus, .select:focus, textarea.input:focus { border-color: #000; }
+.input:focus, .select:focus, .select.open, textarea.input:focus { border-color: #000; }
 textarea.input { height: auto; min-height: 96px; padding: 10px 12px; resize: vertical; font-size: 14px; }
 .select {
   appearance: none; -webkit-appearance: none; padding-right: 40px; cursor: pointer;
@@ -287,9 +297,10 @@ textarea.input { height: auto; min-height: 96px; padding: 10px 12px; resize: ver
 .panel-card { margin: 0 12px 12px; padding: 16px; border: 1px solid var(--border-primary); border-radius: var(--radius-card); background: #fff; }
 .contact { display: flex; flex-direction: column; gap: 10px; }
 .contact .item { display: flex; gap: 12px; align-items: flex-start; }
-.vehicle-img { background: var(--bg-secondary); border-radius: 4px; height: 124px; position: relative; display: grid; place-items: center; overflow: hidden; margin-bottom: 14px; }
-.vehicle-img img { width: 180px; }
-.vehicle-img .swatches { position: absolute; left: 14px; top: 14px; display: flex; }
+/* Figma: 125px-tall gray box, radius 8; car fills ~95% of the width and is cropped top/bottom */
+.vehicle-img { background: var(--bg-secondary); border-radius: 8px; height: 125px; position: relative; display: grid; place-items: center; overflow: hidden; margin-bottom: 14px; }
+.vehicle-img img { width: 95%; max-width: none; height: auto; }
+.vehicle-img .swatches { position: absolute; left: 14px; top: 14px; display: flex; z-index: 1; }
 .vehicle-img .swatches i { width: 24px; height: 24px; border-radius: 50%; display: block; border: 1px solid rgba(0,0,0,.1); }
 .vehicle-img .swatches i + i { margin-left: -8px; }
 .meta-line { font-size: 12px; color: var(--content-secondary); display: flex; gap: 8px; align-items: center; }
@@ -301,8 +312,23 @@ textarea.input { height: auto; min-height: 96px; padding: 10px 12px; resize: ver
 .line-item .qty { width: 44px; height: 32px; text-align: center; border: 1px solid var(--border-input); border-radius: 4px; font-size: 14px; }
 .line-item .money { width: 92px; height: 32px; border: 1px solid var(--border-input); border-radius: 4px; padding: 0 8px; font-size: 14px; color: var(--content-secondary); }
 .add-row { margin: 12px 0; display: flex; align-items: center; gap: 8px; width: 356px; height: 32px; padding: 0 12px; border: 1px solid var(--border-input); border-radius: 8px; color: var(--content-secondary); background: #fff; }
-.notes-list { padding: 16px 20px; display: flex; flex-direction: column; gap: 16px; }
-.note { border-left: 2px solid var(--border-primary); padding-left: 12px; }
+/* Notes + History (Figma Order Quickview: 65394:37377 / 65394:37634) */
+.rail-list { padding: 20px 20px 24px; display: flex; flex-direction: column; gap: 16px; }
+.list-head { display: flex; align-items: center; justify-content: space-between; }
+.add-note { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.add-note .field { width: 100%; gap: 4px; }
+.add-note .field > label { color: var(--content-primary); padding-bottom: 2px; }
+.add-note textarea.input { min-height: 80px; height: 80px; padding: 12px; }
+.log-card { background: #fff; border: 1px solid var(--border-primary); border-radius: var(--radius-card); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.log-card .top { display: flex; align-items: flex-start; gap: 20px; }
+.log-card .h16 { line-height: 1.2; }
+.log-card .icon-btn.sm { width: 28px; height: 28px; margin: -4px -6px 0 0; }
+.badge-new { background: var(--accent-dot); color: #fff; height: 24px; padding: 0 8px; border-radius: 2px; font-size: 12px; font-weight: 600; line-height: 1; padding-top: 1px; display: inline-flex; align-items: center; flex-shrink: 0; }
+.sent-list { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.sent-btn { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; line-height: 1; }
+.sent-btn .ic { width: 20px; height: 20px; }
+.sent-list a { font-size: 12px; color: var(--content-secondary); text-decoration: underline; }
+.rail .tab { height: 56px; }
 
 /* ---------- Product read-only ---------- */
 .product-view { display: grid; grid-template-columns: 607px 452px; gap: 60px; padding-top: 20px; }
@@ -364,6 +390,8 @@ textarea.input { height: auto; min-height: 96px; padding: 10px 12px; resize: ver
 .rail {
   position: absolute; top: 12px; right: 12px; bottom: 12px; width: 340px; background: #fff; border-radius: 8px;
   display: flex; flex-direction: column; overflow: hidden; animation: slide .2s ease;
+  pointer-events: auto; border: 1px solid var(--border-alpha);
+  box-shadow: 0 0 1px rgba(14, 19, 25, 0.48), 0 8px 32px rgba(14, 19, 25, 0.18);
 }
 @keyframes slide { from { transform: translateX(40px); opacity: 0; } }
 .rail .rail-head { padding: 20px; display: flex; gap: 12px; align-items: flex-start; }
@@ -392,13 +420,16 @@ textarea.input { height: auto; min-height: 96px; padding: 10px 12px; resize: ver
 .modal .m-foot.no-rule { border-top: 0; }
 .modal.alert .m-head { padding-bottom: 28px; border-bottom: 1px solid var(--border-primary); }
 
+/* Dropdown menu — Figma "Product Type" menu (Elevation/level 2) */
 .popover {
-  position: absolute; background: #fff; border-radius: 8px; box-shadow: var(--shadow-pop); padding: 4px 0;
-  min-width: 229px; max-height: 620px; overflow: auto; animation: fade .1s ease; z-index: 2;
+  position: absolute; background: var(--bg-primary); border: 1px solid var(--border-alpha); border-radius: var(--radius-card);
+  box-shadow: 0 0 1px rgba(14, 19, 25, 0.48), 0 4px 12px rgba(14, 19, 25, 0.12); padding: 4px 0;
+  min-width: 160px; max-height: 620px; overflow: auto; animation: fade .1s ease; z-index: 2;
 }
-.popover .mi { height: 40px; padding: 0 12px; display: flex; align-items: center; gap: 12px; width: 100%; font-size: 14px; text-align: left; }
+.popover .mi { height: 40px; padding: 0 8px 0 12px; display: flex; align-items: center; gap: 8px; width: 100%; font-size: 14px; line-height: 1.4; color: var(--content-primary); text-align: left; white-space: nowrap; }
 .popover .mi:hover { background: var(--bg-secondary); }
 .popover .mi.on { font-weight: 600; }
+.popover .mi .check { width: 24px; height: 24px; }
 .popover.form { padding: 16px; width: 380px; display: flex; flex-direction: column; gap: 12px; }
 .click-catcher { position: absolute; inset: 0; }
 

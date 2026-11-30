@@ -22,9 +22,12 @@ const state = {
   orderStatus: 'Pending', addendumStatus: 'Processed', addendumTemplate: 'Standard',
   lines: { order: [0, 1], addendum: [0] },
   notes: [
-    { who: 'Manny Demarcuez', when: '4/23/2026 · 2:14 PM', text: 'Customer wants install scheduled before the weekend.' },
-    { who: 'George Lakey', when: '4/22/2026 · 9:02 AM', text: 'Cargo lamps on back order — ETA Tuesday.' },
+    { id: 1, who: 'Manny Demarcuez', when: '4:22PM, 04/24/2026', isNew: true, text: 'Customer wants the cargo lamps and floor liners installed before the weekend. Please confirm a Friday service slot.',
+      sent: ['george.l@wilsontoyota.com', 'parts@wilsontoyota.com', 'service@wilsontoyota.com', 'sam.d@wilsontoyota.com', 'vernedrea.w@wilsontoyota.com'] },
+    { id: 2, who: 'George Lakey', when: '9:02AM, 04/22/2026', isNew: false, text: 'Rear Hatch Cargo Lamps are on back order. ETA from the distributor is Tuesday; customer has been informed.',
+      sent: ['manny.d@wilsontoyota.com', 'parts@wilsontoyota.com', 'service@wilsontoyota.com', 'sam.d@wilsontoyota.com', 'vernedrea.w@wilsontoyota.com'] },
   ],
+  sentOpen: new Set(['note-2']),
   pricingMode: 'Traditional', commissionMode: 'Retail', rules: [...D.pricingRules], ruleCount: 16,
   breakpoints: [{ from: '$10,000', pct: '10', cap: '$10,000', applies: 'Line item' }],
   form: { image: false },
@@ -88,7 +91,9 @@ function pushLayer(html) {
 }
 function openRail(html, width = 340) {
   closeAll();
-  pushLayer(`<div class="scrim" data-a="closeAll"></div><aside class="rail" style="width:${width}px">${html}</aside>`);
+  // No scrim: the page stays visible and clickable; clicking outside the panel closes it.
+  const item = pushLayer(`<aside class="rail" style="width:${width}px">${html}</aside>`);
+  item.style.pointerEvents = 'none';
 }
 function refreshRail(html) { const r = layer().querySelector('.rail'); if (r) r.innerHTML = html; }
 function openModal(html, cls = '') {
@@ -103,10 +108,12 @@ function rel(el) {
   return { x: (r.left - s.left) / scale, y: (r.top - s.top) / scale, w: r.width / scale, h: r.height / scale };
 }
 function openPopover(anchor, html, cb, { cls = '', alignRight = false } = {}) {
-  if (layer().querySelector('.popover')) closeTop();
+  const pops = layer().querySelectorAll('.popover'); const top = pops[pops.length - 1];
+  if (top && !top.contains(anchor)) closeTop(); // menus opened from inside a popover stack on top of it
   const a = rel(anchor);
   const el = pushLayer(`<div class="click-catcher" data-a="closeTop"></div><div class="popover ${cls}">${html}</div>`);
   const pop = el.querySelector('.popover');
+  pop.style.minWidth = Math.max(160, a.w) + 'px'; // menu is at least as wide as its trigger
   const pw = pop.offsetWidth, ph = pop.offsetHeight;
   let x = alignRight ? a.x + a.w - pw : a.x;
   let y = a.y + a.h + 4;
@@ -116,7 +123,7 @@ function openPopover(anchor, html, cb, { cls = '', alignRight = false } = {}) {
   popCb = cb;
 }
 const menu = (items, current) => items.map((v) => `<button class="mi${on(v === current)}" data-a="pick" data-v="${esc(v)}">${esc(v)}</button>`).join('');
-const checkMenu = (items, set) => items.map((v) => `<button class="mi" data-a="pickMulti" data-v="${esc(v)}"><span class="check sm${on(set.has(v))}">${ic('check')}</span>${esc(v)}</button>`).join('');
+const checkMenu = (items, set) => items.map((v) => `<button class="mi" data-a="pickMulti" data-v="${esc(v)}"><span class="check${on(set.has(v))}">${ic('check')}</span>${esc(v)}</button>`).join('');
 const exportMenu = ['Print page', 'Export to Excel', 'Export to CSV', 'Export to PDF'];
 
 /* ----------------------------------------------------------------- shell */
@@ -246,7 +253,7 @@ SCREENS.products = () => {
       <button class="btn btn-outline" data-a="export">Export</button>
       <button class="btn btn-brand" data-a="nav" data-v="productNew">Add Custom Product ${ic('add')}</button>`,
   }) + `
-  <div class="content">
+  <div class="content list">
     <div class="toolbar">
       <label class="search">${ic('search')}<input data-search="prod" placeholder="Search" value="${esc(p.q)}"></label>
       <button class="chip${on(p.fit !== 'Any')}" data-a="prodFit">Vehicle Fit: ${esc(p.fit)} ${ic('chevronDown')}</button>
@@ -269,8 +276,9 @@ function prodRows() {
     (p.puc === 'All' || (p.puc === 'Priced Under Cost') === x.puc));
   if (!list.length) return `<div class="empty-row">No products match. <button class="link-btn" data-a="clearProd">Clear filters</button></div>`;
   const row = (x, child = false) => `<div class="trow clickable${on(p.selected === x.id).replace(' on', ' selected')}" ${PROD_COLS} data-a="prodRow" data-v="${x.id}">
-    <span class="cell-name" style="${child ? 'padding-left:68px' : ''}">
-      ${x.type === 'Package' ? `<span class="thumb empty"><span class="icon-btn sm" data-a="togglePkg" style="transform:rotate(${p.expanded ? 90 : 0}deg)">${ic('chevronRight')}</span></span>` : child ? '' : `<img class="thumb" src="${x.img}" alt="" loading="lazy">`}
+    <span class="cell-name" style="${child ? 'padding-left:32px' : ''}">
+      ${x.type === 'Package' && !child ? `<span class="thumb empty"><span class="icon-btn sm" data-a="togglePkg" style="transform:rotate(${p.expanded ? 90 : 0}deg)">${ic('chevronRight')}</span></span>`
+        : child || !x.img ? '<span class="thumb ph" aria-hidden="true"></span>' : `<img class="thumb" src="${x.img}" alt="" loading="lazy">`}
       <span class="stack"><span class="t">${esc(x.name)}</span><span class="s">${esc(x.sku)}</span></span></span>
     <span>${x.hidden}</span><span>${x.reqInstall}</span>
     <span style="display:flex;align-items:center;gap:2px">${x.puc ? 'Y' + ic('warning').replace('width="20" height="20"', 'width="16" height="16"') : 'N'}</span>
@@ -582,7 +590,7 @@ function recordRail(kind, id) {
       <div class="panel-card"><div class="h20" style="margin-bottom:12px">Product list (3)</div>
         ${[0, 1, 2].map(() => `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border-primary)"><span class="stack"><span class="bold">Rear Hatch Cargo Lamps</span><span class="b12 muted">Qty 1</span></span><span>165.00</span></div>`).join('')}
         <div class="bold" style="text-align:right;margin-top:12px">Total: $1,230.33</div></div>`;
-  } else body = tab === 'Notes' ? notesTab() : historyTab(kind);
+  } else body = tab === 'Notes' ? notesTab() : historyTab(kind, rec.status);
   return `<div class="rail-head" style="align-items:center"><div class="grow" style="font-size:24px;font-weight:600">${rec.id}</div>
       <button class="icon-btn outline" data-a="openRecord" data-kind="${kind}" data-v="${rec.id}" aria-label="Open full page">${ic('newWindow')}</button>
       <button class="icon-btn outline" data-a="closeAll" aria-label="Close">${ic('close')}</button></div>
@@ -598,20 +606,38 @@ function vehicleCard() {
     <div class="h20" style="margin-top:6px">${v.model}</div><div class="b16 secondary">${v.trim}</div>
     <dl class="meta-grid"><dt>Internal RO#</dt><dd>${v.ro}</dd><dt>TCUV Cert#</dt><dd>${v.tcuv}</dd></dl></div>`;
 }
-function notesTab() {
-  return `<div class="notes-list">
-    <div class="stack gap-8"><textarea class="input" id="noteInput" rows="3" placeholder="Add a note for your team"></textarea>
-      <button class="btn btn-dark btn-sm" style="align-self:flex-end" data-a="addNote">Add note</button></div>
-    ${state.notes.map((n) => `<div class="note"><div class="b12 muted">${n.who} · ${n.when}</div><div>${esc(n.text)}</div></div>`).join('')}</div>`;
+// "Sent to N users" toggle + recipient list (shared by note and history cards)
+function sentTo(key, list) {
+  if (!list || !list.length) return '';
+  const open = state.sentOpen.has(key);
+  return `<div class="sent-list"><button class="sent-btn" data-a="toggleSent" data-v="${key}" aria-expanded="${open}">Sent to ${list.length} user${list.length === 1 ? '' : 's'} ${ic(open ? 'chevronDown' : 'chevronRight')}</button>
+    ${open ? list.map((e) => `<a href="mailto:${e}" onclick="return false">${e}</a>`).join('') : ''}</div>`;
 }
-function historyTab(kind) {
+function notesTab() {
+  const fresh = state.notes.filter((n) => n.isNew).length;
+  return `<div class="rail-list">
+    <div class="list-head"><h3 class="h20">Notes</h3>${fresh ? `<span class="muted">${fresh} new</span>` : ''}</div>
+    <div class="add-note"><div class="field"><label>Add a note</label><textarea class="input" id="noteInput" rows="3" placeholder="Default"></textarea></div>
+      <button class="btn btn-dark btn-sm" data-a="addNote">Add note</button></div>
+    <div class="divider"></div>
+    ${state.notes.map((n, i) => `<div class="log-card">
+      <div class="top"><div class="stack gap-4" style="flex:1;min-width:0"><span class="h16">${esc(n.who)}</span><span class="b12 muted">${n.when}</span></div>
+        ${n.isNew ? '<span class="badge-new">NEW</span>' : `<button class="icon-btn sm" data-a="noteMenu" data-v="${i}" aria-label="Note options">${ic('more')}</button>`}</div>
+      <p class="b12 secondary">${esc(n.text)}</p>
+      ${sentTo('note-' + n.id, n.sent)}</div>`).join('')}
+  </div>`;
+}
+function historyTab(kind, recStatus) {
+  const status = recStatus || (kind === 'order' ? state.orderStatus : state.addendumStatus);
   const items = [
-    ['Status changed to ' + (kind === 'order' ? state.orderStatus : state.addendumStatus), 'George Lakey · 4/24/2026 3:30 PM'],
-    ['Rear Hatch Cargo Lamps added', 'Manny Demarcuez · 4/23/2026 1:12 PM'],
-    ['Customer details updated', 'Manny Demarcuez · 4/23/2026 1:05 PM'],
-    [(kind === 'order' ? 'Order' : 'Addendum') + ' created from presentation', 'Manny Demarcuez · 4/23/2026 12:48 PM'],
+    ...state.notes.filter((n) => n.isNew).map((n) => ({ id: 'h-' + n.id, title: 'Note sent', meta: `${n.when} by ${n.who}`, body: n.text, sent: n.sent })),
+    { id: 'h-status', title: `Status changed to ${status}`, meta: '3:30PM, 04/24/2026 by George Lakey', body: `${kind === 'order' ? 'Order' : 'Addendum'} moved to ${status}. The sales consultant was notified automatically.` },
+    { id: 'h-vehicle', title: 'Vehicle details changed', meta: '1:12PM, 04/23/2026 by Manny Demarcuez', body: 'Model # updated to 1234 / 0143. Exterior color set to 0089 and interior color to 4444.' },
+    { id: 'h-created', title: `${kind === 'order' ? 'Order' : 'Addendum'} created`, meta: '12:48PM, 04/23/2026 by Manny Demarcuez', body: 'Created from a customer presentation with 3 accessories.' },
   ];
-  return `<div class="notes-list">${items.map(([t, m]) => `<div class="note"><div class="bold">${t}</div><div class="b12 muted">${m}</div></div>`).join('')}</div>`;
+  return `<div class="rail-list"><div class="list-head"><h3 class="h20">History</h3></div>
+    ${items.map((h) => `<div class="log-card"><div class="stack gap-4"><span class="h16">${esc(h.title)}</span><span class="b12 muted">${esc(h.meta)}</span></div>
+      <p class="b12 secondary">${esc(h.body)}</p>${sentTo(h.id, h.sent)}</div>`).join('')}</div>`;
 }
 
 /* ---------- Order / addendum detail ---------- */
@@ -784,11 +810,11 @@ const A = {
   },
   togglePkg: () => { state.prod.expanded = !state.prod.expanded; $('#tbody').innerHTML = prodRows(); },
   openProduct: (el) => { state.carousel = 0; go('product', el.dataset.v); },
-  prodCat: (el) => openPopover(el, `<button class="mi${on(!state.prod.cats.size)}" data-a="pick" data-v="__all"><span class="check sm${on(!state.prod.cats.size)}">${ic('check')}</span>All</button>` + checkMenu(D.productCategories, state.prod.cats), (v, multi) => {
+  prodCat: (el) => openPopover(el, `<button class="mi${on(!state.prod.cats.size)}" data-a="pick" data-v="__all"><span class="check${on(!state.prod.cats.size)}">${ic('check')}</span>All</button>` + checkMenu(D.productCategories, state.prod.cats), (v, multi) => {
     if (v === '__all') state.prod.cats.clear(); else state.prod.cats.has(v) ? state.prod.cats.delete(v) : state.prod.cats.add(v);
     refreshProducts(!multi);
   }),
-  prodType: (el) => openPopover(el, `<button class="mi" data-a="pick" data-v="__all"><span class="check sm${on(!state.prod.types.size)}">${ic('check')}</span>All</button>` + checkMenu(D.productTypes, state.prod.types), (v, multi) => {
+  prodType: (el) => openPopover(el, `<button class="mi" data-a="pick" data-v="__all"><span class="check${on(!state.prod.types.size)}">${ic('check')}</span>All</button>` + checkMenu(D.productTypes, state.prod.types), (v, multi) => {
     if (v === '__all') state.prod.types.clear(); else state.prod.types.has(v) ? state.prod.types.delete(v) : state.prod.types.add(v);
     refreshProducts(!multi);
   }),
@@ -871,11 +897,16 @@ const A = {
   addLine: () => { const k = state.route; state.lines[k].push(state.lines[k].length); render(); toast('Product added'); },
   delLine: (el) => { state.lines[state.route].splice(+el.dataset.v, 1); render(); },
   addNote: () => {
-    const v = stage.querySelector('#noteInput')?.value.trim();
-    if (!v) return;
-    state.notes.unshift({ who: 'Aurora Borealis', when: 'Just now', text: v });
-    if (layer().querySelector('.rail')) A.railTab({ dataset: { v: 'Notes' } }); else render();
+    const inp = stage.querySelector('#noteInput'); const v = inp?.value.trim();
+    if (!v) return inp?.focus();
+    state.notes.unshift({ id: Date.now(), who: 'Aurora Borealis', when: 'Just now', text: v, isNew: true, sent: ['manny.d@wilsontoyota.com', 'george.l@wilsontoyota.com'] });
+    refreshNotesView('Notes'); toast('Note added and sent to 2 users');
   },
+  toggleSent: (el) => { const k = el.dataset.v; state.sentOpen.has(k) ? state.sentOpen.delete(k) : state.sentOpen.add(k); refreshNotesView(); },
+  noteMenu: (el) => openPopover(el, menu(['Copy text', 'Delete note']), (v) => {
+    const i = +el.dataset.v;
+    if (v === 'Delete note') { state.notes.splice(i, 1); refreshNotesView(); toast('Note deleted'); } else toast('Note copied');
+  }, { alignRight: true }),
   editModal: (el) => {
     state.modalKind = el.dataset.v; state.modalTab = null;
     state.edit = { models: new Set(['1234', '0143']), fios: new Set(['FE']), ext: '0089', int: '4444' };
@@ -902,6 +933,11 @@ function openCoupon(i, data) {
   state.modalKind = 'coupon'; state.modalTab = null; state.couponSplit = 'multi';
   openModal(couponModal());
 }
+// Re-render whichever Notes/History view is showing (the side panel or the detail page's right column).
+function refreshNotesView(tab) {
+  if (layer().querySelector('.rail')) A.railTab({ dataset: { v: tab || state.railTab } });
+  else { if (tab) state.panelTab = tab; render(); }
+}
 function pulseStats() { stage.querySelectorAll('[data-stat]').forEach((c) => { c.classList.remove('updating'); void c.offsetWidth; c.classList.add('updating'); }); }
 // Overlays live in #layer, outside #main, so re-rendering keeps an open multi-select popover in place.
 function refreshProducts() { render(); }
@@ -910,12 +946,37 @@ function restoreForm(vals) { const els = stage.querySelectorAll('.form-card inpu
 
 /* ============================================================= EVENTS */
 stage.addEventListener('click', (e) => {
+  // An open side panel closes when the page behind it is clicked (a row click then opens its own panel).
+  if (layer().querySelector('.rail') && !e.target.closest('#layer, select')) closeAll();
   const el = e.target.closest('[data-a]');
   if (!el || !stage.contains(el)) return;
   const fn = A[el.dataset.a];
   if (!fn) return;
   if (el.tagName === 'LABEL') e.preventDefault();
   fn(el, e);
+});
+// Every native <select> opens the app's dropdown menu instead of the browser's list.
+function openSelectMenu(sel) {
+  const opts = [...sel.options];
+  const html = opts.map((o, i) => `<button class="mi${on(i === sel.selectedIndex)}" data-a="pick" data-v="${i}">${esc(o.text)}</button>`).join('');
+  sel.classList.add('open');
+  openPopover(sel, html, (i) => {
+    sel.selectedIndex = +i;
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  // drop the "open" state however the menu closes
+  const mo = new MutationObserver(() => { if (!layer().querySelector('.popover')) { sel.classList.remove('open'); mo.disconnect(); } });
+  mo.observe(layer(), { childList: true });
+}
+stage.addEventListener('mousedown', (e) => {
+  const sel = e.target.closest('select');
+  if (!sel || !stage.contains(sel)) return;
+  e.preventDefault();
+  sel.focus();
+  openSelectMenu(sel);
+});
+stage.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'SELECT' && [' ', 'Enter', 'ArrowDown', 'ArrowUp'].includes(e.key)) { e.preventDefault(); openSelectMenu(e.target); }
 });
 stage.addEventListener('change', (e) => {
   if (e.target.matches('[data-a="anFilter"]')) {
