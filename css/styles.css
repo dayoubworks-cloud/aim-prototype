@@ -416,6 +416,11 @@ textarea.input { height: auto; min-height: 96px; padding: 10px 12px; resize: ver
 .modal .m-head h2 { font-size: 32px; font-weight: 600; letter-spacing: -0.5px; line-height: 1.2; }
 .modal .tabs { padding: 0 32px; margin-top: 28px; }
 .modal .m-body { padding: 24px 32px; overflow: auto; display: flex; flex-direction: column; gap: 18px; min-height: 300px; max-height: 640px; }
+/* Every modal is 80% of the viewport (the 1024px canvas); header, tabs and footer stay fixed, the body scrolls */
+.modal { height: 80%; }
+.modal .m-head, .modal .tabs, .modal .m-foot { flex-shrink: 0; }
+.modal .m-body { flex: 1; min-height: 0; max-height: none; }
+.modal.alert { height: auto; max-height: 80%; } /* Send an alert hugs its content */
 .modal .m-foot { padding: 24px 32px 32px; display: flex; justify-content: flex-end; gap: 16px; border-top: 1px solid var(--border-primary); }
 .modal .m-foot.no-rule { border-top: 0; }
 .modal.alert .m-head { padding-bottom: 28px; border-bottom: 1px solid var(--border-primary); }
