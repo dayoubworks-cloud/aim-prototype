@@ -330,6 +330,11 @@ textarea.input { height: auto; min-height: 96px; padding: 10px 12px; resize: ver
 .ta-item .n { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ta-item b { font-weight: 600; }
 .ta-item .enter { margin-left: auto; font-size: 11px; color: var(--content-tertiary); white-space: nowrap; }
+/* @mentions */
+.mention-field { position: relative; }
+.mention-field .ta-list { top: calc(100% + 4px); }
+.avatar { width: 30px; height: 30px; border-radius: 50%; color: #fff; font-size: 11px; font-weight: 600; display: grid; place-items: center; flex-shrink: 0; }
+.mention { color: var(--accent-dot); font-weight: 600; }
 .ta-empty { padding: 8px 12px 12px; color: var(--content-tertiary); font-size: 13px; }
 /* Notes + History (Figma Order Quickview: 65394:37377 / 65394:37634) */
 .rail-list { padding: 20px 20px 24px; display: flex; flex-direction: column; gap: 16px; }

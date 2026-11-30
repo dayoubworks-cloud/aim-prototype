@@ -26,11 +26,11 @@ const state = {
     addendum: [{ name: 'Rear Hatch Cargo Lamps', sku: 'PT944-48260-C0', img: 'assets/img/roof-rack.jpg', qty: 1 }],
   },
   addRowOpen: false, // addendum page reveals the search box from the Add menu
+  // Recipients ("Sent to") are derived from the @mentions in each note's text.
   notes: [
-    { id: 1, who: 'Manny Demarcuez', when: '4:22PM, 04/24/2026', isNew: true, text: 'Customer wants the cargo lamps and floor liners installed before the weekend. Please confirm a Friday service slot.',
-      sent: ['george.l@wilsontoyota.com', 'parts@wilsontoyota.com', 'service@wilsontoyota.com', 'sam.d@wilsontoyota.com', 'vernedrea.w@wilsontoyota.com'] },
-    { id: 2, who: 'George Lakey', when: '9:02AM, 04/22/2026', isNew: false, text: 'Rear Hatch Cargo Lamps are on back order. ETA from the distributor is Tuesday; customer has been informed.',
-      sent: ['manny.d@wilsontoyota.com', 'parts@wilsontoyota.com', 'service@wilsontoyota.com', 'sam.d@wilsontoyota.com', 'vernedrea.w@wilsontoyota.com'] },
+    { id: 1, who: 'Manny Demarcuez', when: '4:22PM, 04/24/2026', isNew: true, text: '@George Lakey @Dana Ortiz customer wants the cargo lamps and floor liners installed before the weekend. Can we confirm a Friday service slot?' },
+    { id: 2, who: 'George Lakey', when: '9:02AM, 04/22/2026', isNew: false, text: 'Rear Hatch Cargo Lamps are on back order, ETA from the distributor is Tuesday. @Manny Demarcuez @Sam Daniels @Priya Shah please let the customer know and hold the install bay.' },
+    { id: 3, who: 'Vernedrea Williams', when: '4:10PM, 04/21/2026', isNew: false, text: 'Customer prefers text messages over phone calls.' },
   ],
   sentOpen: new Set(['note-2']),
   pricingMode: 'Traditional', commissionMode: 'Retail', rules: [...D.pricingRules], ruleCount: 16,
@@ -629,28 +629,97 @@ function notesTab() {
   const fresh = state.notes.filter((n) => n.isNew).length;
   return `<div class="rail-list">
     <div class="list-head"><h3 class="h20">Notes</h3>${fresh ? `<span class="muted">${fresh} new</span>` : ''}</div>
-    <div class="add-note"><div class="field"><label>Add a note</label><textarea class="input" id="noteInput" rows="3" placeholder="Default"></textarea></div>
+    <div class="add-note"><div class="field mention-field"><label for="noteInput">Add a note</label><textarea class="input" id="noteInput" rows="3" placeholder="Type @ to notify someone"
+        role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="mnList"></textarea>
+        <div class="ta-list" id="mnList" role="listbox" hidden></div></div>
       <button class="btn btn-dark btn-sm" data-a="addNote">Add note</button></div>
     <div class="divider"></div>
     ${state.notes.map((n, i) => `<div class="log-card">
       <div class="top"><div class="stack gap-4" style="flex:1;min-width:0"><span class="h16">${esc(n.who)}</span><span class="b12 muted">${n.when}</span></div>
         ${n.isNew ? '<span class="badge-new">NEW</span>' : `<button class="icon-btn sm" data-a="noteMenu" data-v="${i}" aria-label="Note options">${ic('more')}</button>`}</div>
-      <p class="b12 secondary">${esc(n.text)}</p>
-      ${sentTo('note-' + n.id, n.sent)}</div>`).join('')}
+      <p class="b12 secondary">${noteHtml(n.text)}</p>
+      ${sentTo('note-' + n.id, mentionedEmails(n.text))}</div>`).join('')}
   </div>`;
 }
 function historyTab(kind, recStatus) {
   const status = recStatus || (kind === 'order' ? state.orderStatus : state.addendumStatus);
   const items = [
-    ...state.notes.filter((n) => n.isNew).map((n) => ({ id: 'h-' + n.id, title: 'Note sent', meta: `${n.when} by ${n.who}`, body: n.text, sent: n.sent })),
+    ...state.notes.filter((n) => n.isNew).map((n) => ({ id: 'h-' + n.id, title: 'Note sent', meta: `${n.when} by ${n.who}`, body: n.text, sent: mentionedEmails(n.text) })),
     { id: 'h-status', title: `Status changed to ${status}`, meta: '3:30PM, 04/24/2026 by George Lakey', body: `${kind === 'order' ? 'Order' : 'Addendum'} moved to ${status}. The sales consultant was notified automatically.` },
     { id: 'h-vehicle', title: 'Vehicle details changed', meta: '1:12PM, 04/23/2026 by Manny Demarcuez', body: 'Model # updated to 1234 / 0143. Exterior color set to 0089 and interior color to 4444.' },
     { id: 'h-created', title: `${kind === 'order' ? 'Order' : 'Addendum'} created`, meta: '12:48PM, 04/23/2026 by Manny Demarcuez', body: 'Created from a customer presentation with 3 accessories.' },
   ];
   return `<div class="rail-list"><div class="list-head"><h3 class="h20">History</h3></div>
     ${items.map((h) => `<div class="log-card"><div class="stack gap-4"><span class="h16">${esc(h.title)}</span><span class="b12 muted">${esc(h.meta)}</span></div>
-      <p class="b12 secondary">${esc(h.body)}</p>${sentTo(h.id, h.sent)}</div>`).join('')}</div>`;
+      <p class="b12 secondary">${noteHtml(h.body)}</p>${sentTo(h.id, h.sent)}</div>`).join('')}</div>`;
 }
+
+/* ---------- @mentions in notes ---------- */
+// Team members tagged in a note (in the order they appear)
+const mentionedPeople = (text) => D.team
+  .map((p) => ({ p, i: text.indexOf('@' + p.name) })).filter((x) => x.i >= 0).sort((a, b) => a.i - b.i).map((x) => x.p);
+const mentionedEmails = (text) => mentionedPeople(text).map((p) => p.email);
+// Note text with tagged names highlighted
+function noteHtml(text) {
+  let html = esc(text);
+  mentionedPeople(text).forEach((p) => { html = html.split('@' + esc(p.name)).join(`<span class="mention">@${esc(p.name)}</span>`); });
+  return html;
+}
+const initials = (name) => name.split(' ').map((w) => w[0]).join('').slice(0, 2);
+const mn = { results: [], active: 0, start: -1 };
+// The "@query" being typed just before the caret, or null
+function mentionQuery(el) {
+  const before = el.value.slice(0, el.selectionStart);
+  const m = before.match(/(^|\s)@([A-Za-z]*(?: [A-Za-z]*)?)$/);
+  return m ? { q: m[2], start: before.length - m[2].length - 1 } : null;
+}
+function mnUpdate(el) {
+  const list = stage.querySelector('#mnList');
+  const hit = mentionQuery(el);
+  if (!hit) return mnClose();
+  const q = hit.q.toLowerCase().trim();
+  mn.start = hit.start;
+  mn.results = D.team.filter((p) => !q || p.name.toLowerCase().startsWith(q) || p.name.toLowerCase().split(' ').some((w) => w.startsWith(q)))
+    .sort((a, b) => (q && b.name.toLowerCase().startsWith(q)) - (q && a.name.toLowerCase().startsWith(q))) // first-name matches first
+    .slice(0, 6);
+  if (!mn.results.length) return mnClose();
+  mn.active = 0;
+  list.innerHTML = `<div class="ta-head">${q ? 'People' : 'Notify someone'}</div>` + mn.results.map((p, i) => {
+    const words = p.name.split(' ');
+    const name = q ? words.map((w) => (w.toLowerCase().startsWith(q) ? `<b>${esc(w.slice(0, q.length))}</b>${esc(w.slice(q.length))}` : esc(w))).join(' ') : esc(p.name);
+    return `<button class="ta-item${i === 0 ? ' active' : ''}" role="option" id="mn-${i}" aria-selected="${i === 0}" data-a="mnPick" data-v="${i}">
+      <span class="avatar" style="background:hsl(${(p.name.charCodeAt(0) * 37 + p.name.length * 11) % 360} 35% 42%)">${initials(p.name)}</span>
+      <span class="stack" style="min-width:0"><span class="n">${name}</span><span class="b12 muted">${esc(p.role)} · ${esc(p.email)}</span></span></button>`;
+  }).join('');
+  list.hidden = false;
+  el.setAttribute('aria-expanded', 'true'); el.setAttribute('aria-activedescendant', 'mn-0');
+}
+function mnMove(d) {
+  mn.active = (mn.active + d + mn.results.length) % mn.results.length;
+  stage.querySelectorAll('#mnList .ta-item').forEach((b, i) => { b.classList.toggle('active', i === mn.active); b.setAttribute('aria-selected', i === mn.active); if (i === mn.active) b.scrollIntoView({ block: 'nearest' }); });
+  stage.querySelector('#noteInput').setAttribute('aria-activedescendant', 'mn-' + mn.active);
+}
+function mnClose() { const l = stage.querySelector('#mnList'); if (l) l.hidden = true; stage.querySelector('#noteInput')?.setAttribute('aria-expanded', 'false'); }
+function mnPick(i) {
+  const el = stage.querySelector('#noteInput'), p = mn.results[i];
+  if (!el || !p) return;
+  const end = el.selectionStart, insert = '@' + p.name + ' ';
+  el.value = el.value.slice(0, mn.start) + insert + el.value.slice(end);
+  const caret = mn.start + insert.length;
+  el.focus(); el.setSelectionRange(caret, caret);
+  mnClose();
+}
+stage.addEventListener('input', (e) => { if (e.target.id === 'noteInput') mnUpdate(e.target); });
+stage.addEventListener('click', (e) => { if (e.target.id === 'noteInput') mnUpdate(e.target); });
+stage.addEventListener('focusout', (e) => { if (e.target.id === 'noteInput') setTimeout(() => { if (document.activeElement?.id !== 'noteInput') mnClose(); }, 150); });
+stage.addEventListener('mousedown', (e) => { if (e.target.closest('#mnList .ta-item')) e.preventDefault(); });
+stage.addEventListener('keydown', (e) => {
+  if (e.target.id !== 'noteInput' || stage.querySelector('#mnList')?.hidden !== false) return;
+  if (e.key === 'ArrowDown') { e.preventDefault(); mnMove(1); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); mnMove(-1); }
+  else if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); mnPick(mn.active); }
+  else if (e.key === 'Escape') { e.stopPropagation(); mnClose(); }
+});
 
 /* ---------- Order / addendum detail ---------- */
 function recordDetail(kind) {
@@ -911,12 +980,14 @@ const A = {
     if (v === 'Add Standard Product') { state.addRowOpen = true; render(); $('#taInput').focus(); taUpdate(); } else notInPrototype(v);
   }, { alignRight: true }),
   taPick: (el) => taAdd(el.dataset.v),
+  mnPick: (el) => mnPick(+el.dataset.v),
   delLine: (el) => { state.lines[state.route].splice(+el.dataset.v, 1); render(); },
   addNote: () => {
     const inp = stage.querySelector('#noteInput'); const v = inp?.value.trim();
     if (!v) return inp?.focus();
-    state.notes.unshift({ id: Date.now(), who: 'Aurora Borealis', when: 'Just now', text: v, isNew: true, sent: ['manny.d@wilsontoyota.com', 'george.l@wilsontoyota.com'] });
-    refreshNotesView('Notes'); toast('Note added and sent to 2 users');
+    state.notes.unshift({ id: Date.now(), who: 'Aurora Borealis', when: 'Just now', text: v, isNew: true });
+    const n = mentionedEmails(v).length;
+    refreshNotesView('Notes'); toast(n ? `Note added and sent to ${n} user${n === 1 ? '' : 's'}` : 'Note added');
   },
   toggleSent: (el) => { const k = el.dataset.v; state.sentOpen.has(k) ? state.sentOpen.delete(k) : state.sentOpen.add(k); refreshNotesView(); },
   noteMenu: (el) => openPopover(el, menu(['Copy text', 'Delete note']), (v) => {

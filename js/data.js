@@ -85,6 +85,19 @@ export const coupons = [
   { name: 'Holiday floor liners', desc: '20% off all-weather liners', pct: '20%', code: 'LINER20', active: false, duration: '11/20/25 - 12/31/25', by: 'Jamie Miller' },
 ];
 
+// Dealership team — fictional people for @mention suggestions in notes
+export const team = [
+  { name: 'George Lakey', role: 'Sales Manager', email: 'george.lakey@wilsontoyota.com' },
+  { name: 'Manny Demarcuez', role: 'Sales Consultant', email: 'manny.demarcuez@wilsontoyota.com' },
+  { name: 'Vernedrea Williams', role: 'Sales Consultant', email: 'vernedrea.williams@wilsontoyota.com' },
+  { name: 'Sam Daniels', role: 'Parts Manager', email: 'sam.daniels@wilsontoyota.com' },
+  { name: 'Priya Shah', role: 'Service Advisor', email: 'priya.shah@wilsontoyota.com' },
+  { name: 'Dana Ortiz', role: 'Install Technician', email: 'dana.ortiz@wilsontoyota.com' },
+  { name: 'Marcus Bell', role: 'Finance Manager', email: 'marcus.bell@wilsontoyota.com' },
+  { name: 'Jamie Miller', role: 'Accessories Coordinator', email: 'jamie.miller@wilsontoyota.com' },
+  { name: 'Tasha Greene', role: 'General Manager', email: 'tasha.greene@wilsontoyota.com' },
+];
+
 export const customer = {
   name: 'Jane Smith', phone: '(555) 555-5555', email: 'Jsmith@yahoo.com',
   address: '3990 S Wadsworth Blvd. #333, Lakewood CO', salesperson: 'Manny Demarcuez',
