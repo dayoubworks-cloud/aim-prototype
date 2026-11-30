@@ -188,9 +188,15 @@ function render() {
   renderNav();
   stage.classList.toggle('nav-collapsed', state.navCollapsed);
   const main = $('#main');
+  // Scroll areas jump to the top only when switching screens; in-page updates keep their position.
+  const SCROLLERS = '.content, .split > .left, .split > .right, .tbody';
+  const sameScreen = lastRendered === state.route + '/' + state.id;
+  const saved = sameScreen ? [...main.querySelectorAll(SCROLLERS)].map((el) => el.scrollTop) : [];
   main.innerHTML = (SCREENS[state.route] || SCREENS.dashboard)();
-  main.querySelectorAll('.content, .split > .left, .split > .right').forEach((el) => (el.scrollTop = 0));
+  main.querySelectorAll(SCROLLERS).forEach((el, i) => (el.scrollTop = saved[i] || 0));
+  lastRendered = state.route + '/' + state.id;
 }
+let lastRendered = null;
 
 /* ============================================================= SCREENS */
 const SCREENS = {};
